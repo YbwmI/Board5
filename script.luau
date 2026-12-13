@@ -1,37 +1,50 @@
+local Workspace = game:GetService("Workspace")
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local player = Players.LocalPlayer
 local pGui = player:WaitForChild("PlayerGui")
 
-local old = pGui:FindFirstChild("GlobalSourceFinder")
+local old = pGui:FindFirstChild("ActiveBoardsList")
 if old then old:Destroy() end
 
+local boards = {}
+for _, obj in ipairs(Workspace:GetDescendants()) do
+	if obj:IsA("SurfaceGui") then
+		local texts = {}
+		for _, d in ipairs(obj:GetDescendants()) do
+			if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Visible then
+				local clean = d.Text:gsub("%s+", " "):match("^%s*(.-)%s*$")
+				if clean ~= "" then
+					table.insert(texts, clean)
+				end
+			end
+		end
+		if #texts >= 4 then
+			local part = obj.Adornee or obj:FindFirstAncestorWhichIsA("BasePart")
+			table.insert(boards, {
+				name = part and part.Name or obj.Parent.Name,
+				path = part and part:GetFullName() or obj:GetFullName(),
+				count = #texts,
+				sample = table.concat(texts, " | "):sub(1, 140),
+			})
+		end
+	end
+end
+
 local sg = Instance.new("ScreenGui")
-sg.Name = "GlobalSourceFinder"
+sg.Name = "ActiveBoardsList"
 sg.ResetOnSpawn = false
 sg.Parent = pGui
 
 local frame = Instance.new("Frame")
-frame.Size = UDim2.fromOffset(340, 260)
-frame.Position = UDim2.new(0.5, -170, 0.2, 0)
+frame.Size = UDim2.fromOffset(340, 250)
+frame.Position = UDim2.new(0.5, -170, 0.22, 0)
 frame.BackgroundColor3 = Color3.fromRGB(20, 20, 27)
 frame.BorderSizePixel = 0
 frame.Active = true
 frame.Draggable = true
 frame.Parent = sg
 Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 10)
-
-local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, -36, 0, 30)
-title.Position = UDim2.fromOffset(8, 2)
-title.BackgroundTransparency = 1
-title.Text = "Global Data Finder"
-title.TextColor3 = Color3.fromRGB(255, 210, 70)
-title.TextXAlignment = Enum.TextXAlignment.Left
-title.Font = Enum.Font.GothamBold
-title.TextSize = 13
-title.Parent = frame
 
 local close = Instance.new("TextButton")
 close.Size = UDim2.fromOffset(24, 22)
@@ -45,61 +58,45 @@ close.Parent = frame
 Instance.new("UICorner", close).CornerRadius = UDim.new(0, 5)
 close.MouseButton1Click:Connect(function() sg:Destroy() end)
 
-local scroll = Instance.new("ScrollingFrame")
-scroll.Size = UDim2.new(1, -14, 1, -38)
-scroll.Position = UDim2.fromOffset(7, 34)
-scroll.BackgroundTransparency = 1
-scroll.ScrollBarThickness = 5
-scroll.Parent = frame
+local sf = Instance.new("ScrollingFrame")
+sf.Size = UDim2.new(1, -14, 1, -36)
+sf.Position = UDim2.fromOffset(7, 32)
+sf.BackgroundTransparency = 1
+sf.ScrollBarThickness = 5
+sf.Parent = frame
 
 local layout = Instance.new("UIListLayout")
-layout.Padding = UDim.new(0, 4)
-layout.Parent = scroll
+layout.Padding = UDim.new(0, 5)
+layout.Parent = sf
 
 layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-	scroll.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 8)
+	sf.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 8)
 end)
 
-local found = {}
-local keywords = { "top", "global", "leader", "board", "rank", "boss", "christmas", "winter", "kill" }
-
-local function hasKeyword(name)
-	local low = string.lower(tostring(name))
-	for _, k in ipairs(keywords) do
-		if string.find(low, k, 1, true) then
-			return true
-		end
-	end
-	return false
-end
-
-for _, obj in ipairs(ReplicatedStorage:GetDescendants()) do
-	if hasKeyword(obj.Name) then
-		table.insert(found, "[RS] " .. obj.ClassName .. ": " .. obj:GetFullName())
-	end
-end
-
-for _, obj in ipairs(pGui:GetDescendants()) do
-	if obj ~= sg and not obj:IsDescendantOf(frame) and hasKeyword(obj.Name) then
-		table.insert(found, "[PG] " .. obj.ClassName .. ": " .. obj:GetFullName())
-	end
-end
-
-if #found == 0 then
-	table.insert(found, "Явных объектов с названиями Top/Global/Leader/Boss в RS и PlayerGui не найдено")
-end
-
-for _, line in ipairs(found) do
+if #boards == 0 then
 	local lbl = Instance.new("TextLabel")
-	lbl.Size = UDim2.new(1, -6, 0, 28)
+	lbl.Size = UDim2.new(1, -6, 0, 44)
 	lbl.BackgroundColor3 = Color3.fromRGB(36, 36, 48)
-	lbl.BorderSizePixel = 0
-	lbl.TextColor3 = Color3.new(1, 1, 1)
-	lbl.TextSize = 10
+	lbl.TextColor3 = Color3.fromRGB(255, 200, 120)
 	lbl.TextWrapped = true
-	lbl.Font = Enum.Font.Code
-	lbl.Text = line
-	lbl.Parent = scroll
-	Instance.new("UICorner", lbl).CornerRadius = UDim.new(0, 5)
-	print(line)
+	lbl.Font = Enum.Font.GothamBold
+	lbl.TextSize = 11
+	lbl.Text = "Живых досок с >=4 строками в текущей зоне не найдено"
+	lbl.Parent = sf
+	Instance.new("UICorner", lbl).CornerRadius = UDim.new(0, 6)
+else
+	for _, b in ipairs(boards) do
+		local lbl = Instance.new("TextLabel")
+		lbl.Size = UDim2.new(1, -6, 0, 54)
+		lbl.BackgroundColor3 = Color3.fromRGB(36, 36, 48)
+		lbl.BorderSizePixel = 0
+		lbl.TextColor3 = Color3.new(1, 1, 1)
+		lbl.TextWrapped = true
+		lbl.TextXAlignment = Enum.TextXAlignment.Left
+		lbl.Font = Enum.Font.Code
+		lbl.TextSize = 10
+		lbl.Text = string.format(" %s (%d строк)\n %s\n %s", b.name, b.count, b.path, b.sample)
+		lbl.Parent = sf
+		Instance.new("UICorner", lbl).CornerRadius = UDim.new(0, 6)
+	end
 end
