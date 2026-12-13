@@ -14,8 +14,8 @@ sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 sg.Parent = pGui
 
 local main = Instance.new("Frame")
-main.Size = UDim2.fromOffset(350, 330)
-main.Position = UDim2.new(0.5, -175, 0.5, -165)
+main.Size = UDim2.fromOffset(350, 340)
+main.Position = UDim2.new(0.5, -175, 0.5, -170)
 main.BackgroundColor3 = Color3.fromRGB(20, 20, 27)
 main.BorderSizePixel = 0
 main.Active = true
@@ -67,7 +67,7 @@ layout.SortOrder = Enum.SortOrder.LayoutOrder
 layout.Parent = scroll
 
 layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-	scroll.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 10)
+	scroll.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 12)
 end)
 
 local function getBoardPart()
@@ -86,6 +86,16 @@ local function getBoardPart()
 	return nil
 end
 
+local function pushLine(out, raw)
+	if not raw then return end
+	for chunk in tostring(raw):gmatch("[^\r\n]+") do
+		local clean = chunk:gsub("%s+", " "):match("^%s*(.-)%s*$")
+		if clean ~= "" then
+			table.insert(out, clean)
+		end
+	end
+end
+
 local function readBoardLines()
 	local part = getBoardPart()
 	if not part then
@@ -97,58 +107,34 @@ local function readBoardLines()
 		return { "SurfaceGui внутри leaderboardPart не найден" }
 	end
 
-	local src = sGui:FindFirstChildWhichIsA("ScrollingFrame", true) or sGui
-	if src:IsA("ScrollingFrame") then
-		pcall(function()
-			src.ScrollingEnabled = true
-		end)
-	end
-
-	-- Собираем строки из контейнеров или напрямую из видимых текстовых элементов
-	local rowObjs = {}
-	for _, child in ipairs(src:GetChildren()) do
-		if child:IsA("GuiObject") and child.Visible then
-			table.insert(rowObjs, child)
+	for _, sf in ipairs(sGui:GetDescendants()) do
+		if sf:IsA("ScrollingFrame") then
+			pcall(function()
+				sf.ScrollingEnabled = true
+			end)
 		end
 	end
-
-	table.sort(rowObjs, function(a, b)
-		if a.LayoutOrder ~= b.LayoutOrder then
-			return a.LayoutOrder < b.LayoutOrder
-		end
-		return a.Position.Y.Offset < b.Position.Y.Offset
-	end)
 
 	local lines = {}
-	for _, r in ipairs(rowObjs) do
-		local cells = {}
-		if r:IsA("TextLabel") or r:IsA("TextButton") then
-			local t = r.Text:gsub("%s+", " "):match("^%s*(.-)%s*$")
-			if t ~= "" then table.insert(cells, t) end
-		end
-		for _, sub in ipairs(r:GetDescendants()) do
-			if (sub:IsA("TextLabel") or sub:IsA("TextButton")) and sub.Visible then
-				local t = sub.Text:gsub("%s+", " "):match("^%s*(.-)%s*$")
-				if t ~= "" then
-					table.insert(cells, t)
-				end
-			end
-		end
-		if #cells > 0 then
-			table.insert(lines, table.concat(cells, "  |  "))
+	-- Берём все текстовые элементы в порядке иерархии/позиции
+	local textObjs = {}
+	for _, d in ipairs(sGui:GetDescendants()) do
+		if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Visible then
+			table.insert(textObjs, d)
 		end
 	end
 
-	-- Если строки лежат не по отдельным контейнерам, собираем все тексты из SurfaceGui
-	if #lines == 0 then
-		for _, sub in ipairs(sGui:GetDescendants()) do
-			if (sub:IsA("TextLabel") or sub:IsA("TextButton")) and sub.Visible then
-				local t = sub.Text:gsub("%s+", " "):match("^%s*(.-)%s*$")
-				if t ~= "" then
-					table.insert(lines, t)
-				end
-			end
+	table.sort(textObjs, function(a, b)
+		local ay = a.AbsolutePosition.Y
+		local by = b.AbsolutePosition.Y
+		if math.abs(ay - by) > 4 then
+			return ay < by
 		end
+		return a.AbsolutePosition.X < b.AbsolutePosition.X
+	end)
+
+	for _, obj in ipairs(textObjs) do
+		pushLine(lines, obj.Text)
 	end
 
 	if #lines == 0 then
@@ -182,11 +168,11 @@ local function updateBoard()
 
 	for idx, lineText in ipairs(lines) do
 		local lbl = Instance.new("TextLabel")
-		lbl.Size = UDim2.new(1, -6, 0, 34)
+		lbl.Size = UDim2.new(1, -6, 0, 32)
 		lbl.LayoutOrder = idx
-		lbl.BackgroundColor3 = (idx == 1) and Color3.fromRGB(72, 58, 24) or Color3.fromRGB(36, 36, 48)
+		lbl.BackgroundColor3 = (idx <= 3) and Color3.fromRGB(62, 50, 24) or Color3.fromRGB(36, 36, 48)
 		lbl.BorderSizePixel = 0
-		lbl.TextColor3 = (idx == 1) and Color3.fromRGB(255, 225, 110) or Color3.fromRGB(245, 245, 250)
+		lbl.TextColor3 = (idx <= 3) and Color3.fromRGB(255, 225, 110) or Color3.fromRGB(245, 245, 250)
 		lbl.TextSize = 12
 		lbl.TextWrapped = true
 		lbl.Font = Enum.Font.GothamBold
